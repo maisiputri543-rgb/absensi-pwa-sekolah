@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Digital SDN Podorejo 02</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0b1c31"> <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script> 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script> 
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script> 
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap');
+        
+        /* PALET WARNA */
+        :root {
+            --primary-color: #0b1c31; 
+            --secondary-color: #00ff88; 
+            --light-bg: #ffffff; 
+            --text-dark: #222;
+            --text-light: #f4f4f4;
+        }
+        
+        /* --- GLOBAL STYLING --- */
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            margin: 0; padding: 0; 
+            background: linear-gradient(180deg, #eef5ff 0%, #f7faff 100%);
+            color: var(--text-dark); 
+        }
+        .container { 
+            max-width: 1200px; margin: auto; 
+            background-color: var(--light-bg); 
+            min-height: 100vh; 
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1); 
+            border-radius: 0 0 20px 20px; 
+            overflow: hidden;
+        }
+        
+        h1, h2 { text-align: center; color: var(--primary-color); font-weight: 900; }
+        h1 { font-size: 2.2em; margin-bottom: 5px; color: var(--secondary-color); text-shadow: 0 0 5px rgba(0, 255, 136, 0.5); }
+        h2 { font-size: 1.1em; color: #777; font-weight: 500; margin-bottom: 25px;}
+        
+        /* --- Navigasi Tab --- */
+        .tab-menu { 
+            display: flex; justify-content: center; 
+            background: var(--primary-color); 
+            padding: 0; 
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        .tab-button { 
+            padding: 18px 30px; border: none; background: none; color: var(--text-light); 
+            font-weight: 700; cursor: pointer; transition: all 0.2s ease;
+            font-size: 1.05em; border-bottom: 4px solid transparent;
+        }
+        .tab-button.active { 
+            background-color: #1e3a5f; 
+            color: var(--secondary-color); 
+            border-bottom: 4px solid var(--secondary-color);
+        }
+        .tab-button:hover:not(.active) { background-color: rgba(255, 255, 255, 0.05); }
+        .tab-button i { margin-right: 8px; }
+        .tab-content { padding: 40px 30px; }
+        
+        .section-header { border-bottom: 2px solid #eee; padding-bottom: 5px; margin-top: 30px; margin-bottom: 20px; }
+        .section-header h3 { color: var(--primary-color); font-weight: 700; margin: 0; font-size: 1.2em; }
+        
+        /* --- PEMINDAI (Scanner) --- */
+        .pemindai-content { max-width: 600px; margin: auto; }
+        #datetime { 
+            text-align: center; font-size: 1.2em; color: var(--primary-color); margin-bottom: 30px; padding: 15px; 
+            background: linear-gradient(90deg, #f0f7ff, #e3f0ff); border-radius: 12px; font-weight: 700; 
+            border-left: 5px solid var(--secondary-color);
+        }
+        
+        /* CONTAINER VIDEO DAN CANVAS */
+        #interactive-container {
+            width: 100%; height: 350px; overflow: hidden; position: relative;
+            border: 6px solid var(--primary-color); border-radius: 15px; background-color: #333; 
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3); 
+        }
+        #preview-video {
+            width: 100%; height: 100%; object-fit: cover; position: absolute;
+            top: 0; left: 0;
+        }
+        #overlay-canvas {
+            position: absolute; top: 0; left: 0; z-index: 10;
+        }
+        #scan-area {
+            position: absolute; top: 50%; left: 50%; width: 250px; height: 150px; 
+            transform: translate(-50%, -50%); border: 4px dashed #ff0000; z-index: 20;
+            box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.2); 
+        }
+
+        #result-display { margin-top: 25px; padding: 18px; border-radius: 10px; text-align: center; font-weight: 600; font-size: 1.1em; border-left: 5px solid; }
+        .info { background-color: #f0f8ff; color: var(--primary-color); border-color: var(--primary-color); }
+        .success { background-color: #e6fff1; color: #1e8449; border-color: #1e8449; }
+        .error { background-color: #fff0f0; color: #c0392b; border-color: #c0392b; }
+        .warning-light { background-color: #fff3cd; color: #856404; border-color: #ffeeba; }
+        
+        .action-buttons { margin-top: 30px; display: flex; justify-content: center; gap: 15px; }
+        .action-buttons button, .manual-input-area button, .btn-modal-submit { 
+            padding: 14px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; 
+            transition: all 0.3s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            flex-grow: 1; border: none;
+        }
+        
+        .btn-sakit { background-color: #ffc107; color: var(--text-dark); }
+        .btn-izin { background-color: #17a2b8; color: white; }
+        
+        .manual-input-area { margin-top: 30px; padding: 20px; border: 1px solid #ddd; border-radius: 15px; background-color: #f9f9f9; display: flex; align-items: center; }
+        .manual-input-area p { font-weight: 700; color: var(--primary-color); margin: 0 10px 0 0; }
+        .manual-input-area input { flex-grow: 1; padding: 12px; border: 2px solid #ddd; border-radius: 8px; margin-right: 10px; font-size: 1em; transition: border-color 0.3s; }
+        
+        .manual-input-area button { 
+            width: 120px; 
+            background: var(--secondary-color); 
+            color: var(--primary-color); font-weight: 700; 
+        }
+
+        /* --- REKAP & KARTU Styling --- */
+        .calendar-container { display: flex; justify-content: space-around; gap: 30px; margin-bottom: 40px; flex-wrap: wrap; }
+        #calendar { width: 350px; padding: 15px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .cal-dates { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+        .date-cell.active { background-color: var(--secondary-color); color: var(--primary-color); border: 2px solid var(--primary-color); font-weight: 700; border-radius: 4px; }
+
+        /* Tabel Rekap Bulanan Detil (Tampilan Layar) */
+        #monthly-table-detail { margin-top: 30px; font-size: 0.9em; }
+        #monthly-table-detail th { padding: 5px 3px; font-size: 0.8em; text-align: center; }
+        #monthly-table-detail td { text-align: center; padding: 5px 3px; border: 1px solid #ddd; font-size: 0.8em; }
+        #monthly-table-detail .nama-siswa { text-align: left; font-weight: bold; min-width: 150px; padding: 8px 10px; }
+        
+        /* Status colors */
+        .h { color: #1e8449; font-weight: bold; } /* Hadir */
+        .s { color: #ffc107; font-weight: bold; } /* Sakit */
+        .i { color: #17a2b8; font-weight: bold; } /* Izin */
+        .a { color: #c0392b; font-weight: bold; } /* Alpa */
+
+        /* KARTU ABSENSI: Ukuran Sama Persis */
+        .card-grid { gap: 15px; justify-content: center; display: flex; flex-wrap: wrap; }
+        .card { 
+            width: 280px; 
+            height: 150px; 
+            padding: 15px; border-radius: 10px; background-color: var(--light-bg); 
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); border: 1px solid #eee; position: relative; overflow: hidden; 
+        }
+        .card::before { content: ''; position: absolute; top: 0; left: 0; width: 5px; height: 100%; background-color: var(--secondary-color); }
+        .card .header h3 { font-size: 1.1em; color: var(--primary-color); margin: 0; }
+        .card .header p { font-size: 0.8em; color: #555; font-weight: 500;}
+        .card .main-content { margin-top: 5px; display: flex; align-items: center; justify-content: space-between; }
+        .card .info { font-size: 0.85em; flex-grow: 1; }
+        .card .qr-area canvas { width: 75px !important; height: 75px !important; } 
+
+
+        /* Modal Style (Untuk input bukti dukung) */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); }
+        .modal-content { 
+            background-color: #fefefe; margin: 10% auto; padding: 25px; border: 1px solid #888; width: 90%; max-width: 450px; border-radius: 12px;
+            animation-name: animatetop; animation-duration: 0.4s
+        }
+        .btn-modal-submit { background-color: var(--primary-color); color: white; }
+        .btn-danger { background-color: #c0392b; color: white; border: none; }
+
+    </style>
+</head>
+<body>
+    
+<div class="container">
+    <div class="tab-menu">
+        <button class="tab-button active" onclick="openTab('pemindai')"><i class="fas fa-qrcode"></i> Pemindai Absen</button>
+        <button class="tab-button" onclick="openTab('rekap')"><i class="fas fa-chart-line"></i> Rekap Absensi</button>
+        <button class="tab-button" onclick="openTab('bukti-dukung')"><i class="fas fa-file-image"></i> Bukti Dukung</button>
+        <button class="tab-button" onclick="openTab('kartu')"><i class="fas fa-id-card"></i> Cetak Kartu</button>
+    </div>
+
+    <div id="pemindai" class="tab-content pemindai-content">
+        <h1>Sistem Absensi Digital</h1>
+        <h2>SDN Podorejo 02 - Kelas III</h2>
+        <div id="datetime"></div>
+
+        <div id="interactive-container">
+            <video id="preview-video" playsinline></video>
+            <canvas id="overlay-canvas"></canvas>
+            <div id="scan-area"></div> 
+        </div>
+        <div id="result-display" class="info"><i class="fas fa-info-circle"></i> Scanner akan mencoba aktif secara otomatis. Harap izinkan akses kamera.</div>
+
+        <div class="action-buttons">
+            <button id="btn-restart-scanner" class="btn-modal-submit" onclick="startScanner()" style="background-color: #3f51b5; color: white; display: none;"><i class="fas fa-camera"></i> Aktifkan Scanner</button>
+            <button class="btn-sakit" onclick="openProofModal('Sakit')"><i class="fas fa-procedures"></i> Absen Sakit</button>
+            <button class="btn-izin" onclick="openProofModal('Izin')"><i class="fas fa-file-alt"></i> Absen Izin</button>
+        </div>
+
+        <div class="manual-input-area">
+            <p><i class="fas fa-keyboard"></i> ID Siswa Hadir:</p>
+            <input type="text" id="manual-id-input" placeholder="Masukkan ID Siswa (Cth: ID101)" onkeydown="handleManualEnter(event)">
+            <button onclick="manualRecordStatus('Hadir', document.getElementById('manual-id-input').value)">Hadir</button>
+        </div>
+    </div>
+
+    <div id="rekap" class="tab-content" style="display:none;">
+        <h1>Dashboard Rekapitulasi</h1>
+        <h2>Kelas III SDN Podorejo 02</h2>
+
+        <div class="calendar-container">
+            <div id="calendar">
+                <div class="cal-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <button onclick="changeMonth(-1)" style="border: none; background: none; cursor: pointer; color: var(--primary-color);"><i class="fas fa-chevron-left"></i></button>
+                    <h4 id="current-month-year" style="margin: 0;"></h4>
+                    <button onclick="changeMonth(1)" style="border: none; background: none; cursor: pointer; color: var(--primary-color);"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                <div class="cal-days" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: bold; margin-top: 10px; color: #555;">
+                    <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                </div>
+                <div class="cal-dates" id="dates-grid" style="margin-top: 5px;"></div>
+            </div>
+            
+            <div id="quick-summary">
+                <div class="section-header">
+                    <h3><i class="fas fa-calendar-check"></i> Ringkasan Tanggal <span id="selected-date-display"></span></h3>
+                </div>
+                <p>Hadir: <span id="summary-hadir">0</span></p>
+                <p>Sakit: <span id="summary-sakit">0</span></p>
+                <p>Izin: <span id="summary-izin">0</span></p>
+                <p>Alpa: <span id="summary-alpa">0</span></p>
+                <button onclick="resetAttendanceData()" style="width: 100%; margin-top: 20px;" class="btn-danger"><i class="fas fa-trash-alt"></i> Hapus Semua Data</button>
+            </div>
+        </div>
+        
+        <div id="rekap-daily">
+            <div class="section-header">
+                <h3><i class="fas fa-list-alt"></i> Detail Harian: <span id="current-date"></span></h3>
+            </div>
+            <table id="daily-table" style="width: 100%; border-collapse: collapse;"></table>
+        </div>
+        
+        <div id="rekap-monthly-detail">
+            <div class="section-header">
+                <h3><i class="fas fa-calendar-alt"></i> Rekap Bulanan Detil - <span id="monthly-title"></span></h3>
+            </div>
+            <div style="overflow-x: auto;">
+                <table id="monthly-table-detail" style="width: 100%; border-collapse: collapse;"></table>
+            </div>
+            <button class="export-button btn-modal-submit" onclick="exportRecapToWord()" style="margin-top: 20px;">
+                <i class="fas fa-file-word"></i> UNDUH REKAP BULANAN (.doc)
+            </button>
+        </div>
+    </div>
+
+    <div id="bukti-dukung" class="tab-content" style="display: none;">
+        <h1>Daftar Bukti Dukung Absensi 🖼️</h1>
+        <p style="text-align:center;">Data surat sakit dan izin yang telah diunggah.</p>
+        <div id="proof-container">
+            <p class="info" style="text-align: left;">Belum ada bukti dukung yang tersimpan.</p>
+        </div>
+    </div>
+
+    <div id="kartu" class="tab-content" style="display:none;">
+        <h1>Cetak Kartu Absen Siswa 🪪</h1>
+        <p style="text-align:center;">Kartu ID Absensi Kelas III SDN Podorejo 02</p>
+        
+        <div style="text-align: center; margin-bottom: 30px;">
+            <button class="export-button btn-modal-submit" onclick="exportCardsToPDF()" style="max-width: 200px;">
+                <i class="fas fa-file-pdf"></i> UNDUH PDF (4/Hal)
+            </button>
+        </div>
+
+        <div class="card-grid" id="card-container">
+            </div>
+    </div>
+    
+</div>
+
+<div id="proofModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeProofModal()" style="float: right; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+        <h3>Input Bukti Absensi: <strong id="modal-status-text"></strong></h3>
+        <hr>
+        <label for="proof-student-id">ID Siswa (Contoh: ID101):</label>
+        <input type="text" id="proof-student-id" placeholder="Masukkan ID Siswa" style="width: 100%; padding: 10px; margin: 5px 0 15px 0; border: 1px solid #ccc; border-radius: 4px;">
+        <label for="proof-file">Unggah Bukti (Format JPG/PNG):</label>
+        <input type="file" id="proof-file" accept=".jpg, .jpeg, .png" style="width: 100%; padding: 10px; margin: 5px 0 20px 0; border: 1px solid #ccc; border-radius: 4px;">
+        <button id="submit-proof-btn" class="btn-modal-submit" onclick="submitProof()" style="width: 100%;">Simpan Bukti & Absen</button>
+    </div>
+</div>
+
+<script>
+    // --- KONSTANTA DATA SISWA & LOKAL STORAGE ---
+    const WALIKELAS_NAME = "MAISIPUTRI, S. Pd";
+    const WALIKELAS_NIP = "NIP.199905282025212012";
+    const TA_SEMESTER = "2025/2026"; // Tahun Pelajaran
+    
+    // Data Siswa
+    const studentsData = [
+        { id: 'ID101', name: "ACHMAD SURYA PANGESTU" }, { id: 'ID102', name: "ADEEVA SYAKILA ATMARINI" },
+        { id: 'ID103', name: "ANTONI RAHARJA" }, { id: 'ID104', name: "AQILATUN NAJWA" },
+        { id: 'ID105', name: "ARA NATASYA AQUEENA" }, { id: 'ID106', name: "ARSYILA NAZAHA SHAKEERA" },
+        { id: 'ID107', name: "ARUMI DWI SETYAWATI" }, { id: 'ID108', name: "BAGAS AMAR SENDIYAN SYAH" },
+        { id: 'ID109', name: "DINNAR RAMA ALDINO" }, { id: 'ID110', name: "FACHRUL AGUNG NUGROHO" },
+        { id: 'ID111', name: "INTAN" }, { id: 'ID112', name: "IZZAN NAZRIL FAKHRULLAH" },
+        { id: 'ID113', name: "KEIZHAFANI" }, { id: 'ID114', name: "M. HAFIZS LINTANG SAPUTRA" },
+        { id: 'ID115', name: "MUHAMAD ARKASYA ZALFA" }, { id: 'ID116', name: "MUHAMMAD IQBAL SAPUTRA" },
+        { id: 'ID117', name: "MUHAMMAD NURIL ASHRAF" }, { id: 'ID118', name: "NABILA AYU SUBEKTI" },
+        { id: 'ID119', name: "NUR PAMBUDI ARSA" }, { id: 'ID120', name: "REGA SATRIA SANJAYA" },
+        { id: 'ID121', name: "TSAQIB AZMAN MUHAMMAD" }, { id: 'ID122', name: "UMI MAR ATUS SAADAH" },
+        { id: 'ID123', name: "WAHYUNENG MENTARI" }, { id: 'ID124', name: "ZAINAL MUAMAR ARIFIN" },
+        { id: 'ID125', name: "ZASKIA RAEZA MAHARANI" }
+    ];
+    const ATTENDANCE_KEY = 'studentAttendanceData'; 
+    const PROOF_KEY = 'attendanceProofData'; 
+    const studentMap = studentsData.reduce((map, student) => {
+        map[student.id] = student.name;
+        return map;
+    }, {});
+
+    // --- VARIABEL GLOBAL PEMINDAI/REKAP/KARTU ---
+    const resultDisplay = document.getElementById('result-display');
+    const manualInput = document.getElementById('manual-id-input');
+    const video = document.getElementById('preview-video');
+    const canvas = document.getElementById('overlay-canvas');
+    const ctx = canvas.getContext('2d');
+    const cardContainer = document.getElementById('card-container');
+    const monthlyTableDetail = document.getElementById('monthly-table-detail');
+    const monthlyTitle = document.getElementById('monthly-title');
+    const monthYearDisplay = document.getElementById('current-month-year');
+    const datesGrid = document.getElementById('dates-grid');
+    const btnRestartScanner = document.getElementById('btn-restart-scanner'); 
+
+    let lastScannedId = null;
+    let scanCooldown = false;
+    let currentCalendarDate = new Date();
+    let selectedDate = new Date();
+    let scannerActive = false; 
+    let animationFrameId = null; 
+    let currentProofStatus = ''; 
+    let generatedCardsHtml = ''; 
+    
+    // --- NAVIGASI TAB ---
+    function openTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(content => content.style.display = 'none');
+        document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
+        
+        document.getElementById(tabId).style.display = 'block';
+        document.querySelector(`.tab-button[onclick="openTab('${tabId}')"]`).classList.add('active');
+        
+        if (tabId === 'pemindai') {
+            if (!scannerActive) { 
+                btnRestartScanner.style.display = 'block'; 
+                setTimeout(startScanner, 100); 
+            }
+        } else {
+            if (scannerActive) stopScanner(); 
+            btnRestartScanner.style.display = 'none'; 
+        }
+
+        if (tabId === 'rekap') { initRecap(); }
+        if (tabId === 'bukti-dukung') { renderProofList(); }
+        if (tabId === 'kartu') { 
+            renderCardsOnScreen(); 
+        }
+    }
+    
+    // --- FUNGSI SCANNER ---
+    async function startScanner() {
+        if (scannerActive) return;
+        scannerActive = true;
+        btnRestartScanner.style.display = 'none'; 
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            video.srcObject = stream;
+            video.setAttribute("playsinline", true);
+            video.onloadedmetadata = () => {
+                video.play();
+                canvas.height = video.videoHeight;
+                canvas.width = video.videoWidth;
+                scanLoop(); 
+            };
+            resultDisplay.className = 'info';
+            resultDisplay.innerHTML = '<i class="fas fa-search"></i> Scanner aktif. Arahkan kamera ke QR Code.';
+        } catch (err) {
+            scannerActive = false; 
+            btnRestartScanner.style.display = 'block'; 
+            resultDisplay.className = 'error';
+            resultDisplay.innerHTML = '<i class="fas fa-exclamation-triangle"></i> GAGAL AKSES KAMERA: **Izinkan akses kamera** pada pop-up browser atau gunakan input manual. Klik tombol di bawah untuk meminta izin ulang.';
+        }
+    }
+    function stopScanner() {
+        if (video.srcObject) { video.srcObject.getTracks().forEach(track => track.stop()); video.srcObject = null; }
+        if (animationFrameId) { cancelAnimationFrame(animationFrameId); }
+        scannerActive = false;
+    }
+    function scanLoop() {
+        if (!scannerActive || video.readyState !== video.HAVE_ENOUGH_DATA) {
+            animationFrameId = requestAnimationFrame(scanLoop);
+            return;
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        
+        if (code) {
+             const scannedId = code.data.toUpperCase().trim();
+             if (!(scannedId === lastScannedId && scanCooldown)) {
+                lastScannedId = scannedId;
+                scanCooldown = true;
+                setTimeout(() => { scanCooldown = false; }, 3000); 
+                recordAttendance(scannedId, 'Hadir', 'Scan');
+             }
+        } else if (!scanCooldown) {
+            const brightness = calculateBrightness(imageData.data);
+            resultDisplay.className = brightness < 40 ? 'error' : 'warning-light';
+            resultDisplay.innerHTML = brightness < 40 ? '<i class="fas fa-lightbulb"></i> KURANG CAHAYA!' : '<i class="fas fa-crosshairs"></i> TERLALU JAUH! Dekatkan kartu QR.';
+        }
+        animationFrameId = requestAnimationFrame(scanLoop); 
+    }
+    function calculateBrightness(data) {
+        let sum = 0;
+        const limit = Math.min(data.length, 10000); 
+        for (let i = 0; i < limit; i += 4) { sum += (data[i] + data[i+1] + data[i+2]) / 3; }
+        return sum / (limit / 4);
+    }
+    
+    // --- FUNGSI ABSENSI & BUKTI DUKUNG ---
+    function updateDateTime() {
+        const now = new Date();
+        const dateString = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const timeString = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('datetime').textContent = `${dateString} | ${timeString}`;
+    }
+    setInterval(updateDateTime, 1000); 
+    function recordAttendance(scannedId, status, method, proofData = null, customDate = null) {
+        if (!studentMap.hasOwnProperty(scannedId)) {
+            resultDisplay.className = 'error';
+            resultDisplay.innerHTML = `<i class="fas fa-times-circle"></i> ID Siswa (<strong>${scannedId}</strong>) tidak dikenali.`;
+            manualInput.value = ''; 
+            return false;
+        }
+        const studentName = studentMap[scannedId];
+        const now = new Date();
+        const dateKey = customDate || now.toLocaleDateString('id-ID'); 
+        const timeStamp = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        let attendanceData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY)) || {};
+        
+        if (!attendanceData[scannedId]) { attendanceData[scannedId] = { name: studentName, dates: {} }; }
+        if (attendanceData[scannedId].dates[dateKey]) {
+            if (!customDate) { 
+                resultDisplay.className = 'error';
+                resultDisplay.innerHTML = `<i class="fas fa-exclamation-circle"></i> <strong>${studentName}</strong> sudah absen (${attendanceData[scannedId].dates[dateKey].status}) hari ini!`;
+            }
+            manualInput.value = ''; 
+            return false;
+        }
+
+        attendanceData[scannedId].dates[dateKey] = { status: status, time: timeStamp, method: method, proof: proofData ? true : false };
+        localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(attendanceData));
+
+        if (!customDate) {
+            const statusIcon = status === 'Hadir' ? 'check-circle' : (status === 'Sakit' ? 'procedures' : 'file-alt');
+            resultDisplay.className = 'success';
+            resultDisplay.innerHTML = `<i class="fas fa-${statusIcon}"></i> Absen Berhasil! <strong>${studentName}</strong> (${status}${proofData ? ' dengan bukti' : ''}) pada ${timeStamp}`;
+            manualInput.value = ''; 
+        }
+        return true;
+    }
+
+    function manualRecordStatus(status, inputId = null) {
+        let studentId = inputId ? inputId.toUpperCase().trim() : '';
+        if (status === 'Hadir') {
+            if (!studentId) {
+                resultDisplay.className = 'error';
+                resultDisplay.innerHTML = `<i class="fas fa-times-circle"></i> Masukkan ID Siswa.`;
+                return;
+            }
+            recordAttendance(studentId, status, 'Manual');
+        } else {
+            openProofModal(status);
+        }
+    }
+    function handleManualEnter(event) { if (event.key === 'Enter') { manualRecordStatus('Hadir', manualInput.value); } }
+    function openProofModal(status) {
+        currentProofStatus = status;
+        document.getElementById('modal-status-text').textContent = status;
+        document.getElementById('proofModal').style.display = 'block';
+        document.getElementById('proof-student-id').value = document.getElementById('manual-id-input').value; 
+    }
+    function closeProofModal() {
+        document.getElementById('proofModal').style.display = 'none';
+        document.getElementById('proof-student-id').value = '';
+        document.getElementById('proof-file').value = null;
+    }
+    function submitProof() {
+        const studentId = document.getElementById('proof-student-id').value.toUpperCase().trim();
+        const status = currentProofStatus;
+        const file = document.getElementById('proof-file').files[0];
+        if (!studentId || !studentMap.hasOwnProperty(studentId)) { alert("ID Siswa tidak valid atau tidak terisi."); return; }
+        if (!file) { alert("Harap unggah bukti dukung (JPG/PNG)."); return; }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const proofData = {
+                id: studentId, name: studentMap[studentId], date: new Date().toLocaleDateString('id-ID'), status: status, fileBase64: e.target.result 
+            };
+            let proofs = JSON.parse(localStorage.getItem(PROOF_KEY)) || [];
+            proofs.push(proofData);
+            localStorage.setItem(PROOF_KEY, JSON.stringify(proofs));
+            if (recordAttendance(studentId, status, 'Manual_Proof', proofData)) { closeProofModal(); }
+        };
+        reader.readAsDataURL(file);
+    }
+    function renderProofList() {
+        const proofContainer = document.getElementById('proof-container');
+        const proofs = JSON.parse(localStorage.getItem(PROOF_KEY)) || [];
+        if (proofs.length === 0) { proofContainer.innerHTML = '<p class="info" style="text-align: left;">Belum ada bukti dukung yang tersimpan.</p>'; return; }
+        let html = '';
+        proofs.slice().reverse().forEach(proof => {
+            const statusColor = proof.status === 'Sakit' ? '#ffc107' : '#17a2b8';
+            html += `<div style="border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 8px; background-color: #f9f9f9;">
+                    <strong>${proof.name} (${proof.id})</strong> - Tanggal: ${proof.date}
+                    <br>Status: <span style="color: ${statusColor}; font-weight: bold;">${proof.status}</span>
+                    <a href="${proof.fileBase64}" target="_blank" style="margin-top: 5px; display: block; color: var(--primary-color); font-weight: 500;">
+                        <i class="fas fa-eye"></i> Lihat Bukti Dukung (Klik)
+                    </a></div>`;
+        });
+        proofContainer.innerHTML = html;
+    }
+    function resetAttendanceData() {
+        if (confirm("ANDA YAKIN INGIN MENGHAPUS SEMUA DATA ABSENSI DAN BUKTI DUKUNG? Aksi ini tidak dapat dibatalkan.")) {
+            localStorage.removeItem(ATTENDANCE_KEY);
+            localStorage.removeItem(PROOF_KEY);
+            alert("Semua data absensi dan bukti dukung telah dihapus.");
+            initRecap(); 
+        }
+    }
+
+    // --- FUNGSI INJEKSI DATA ABSENSI (3 & 4 Hadir) ---
+    function injectInitialAttendance() {
+        const attendanceData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY)) || {};
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth(); 
+        
+        const datesToInject = [
+            new Date(currentYear, currentMonth, 3), 
+            new Date(currentYear, currentMonth, 4)
+        ];
+        let injectedCount = 0;
+
+        datesToInject.forEach(dateObj => {
+            const dayOfWeek = dateObj.getDay(); 
+            if (dayOfWeek === 0 || dayOfWeek === 6) {
+                return;
+            }
+
+            const dateKey = dateObj.toLocaleDateString('id-ID');
+            
+            studentsData.forEach(student => {
+                const alreadyExists = attendanceData[student.id]?.dates[dateKey];
+                
+                if (!alreadyExists) {
+                    recordAttendance(student.id, 'Hadir', 'Initial_Inject', null, dateKey);
+                    injectedCount++;
+                }
+            });
+        });
+
+        if (injectedCount > 0) {
+            console.log(`[INJECT SUCCESS] Berhasil mengisi ${injectedCount} data absensi 'Hadir' untuk tgl 3 & 4.`);
+        }
+    }
+
+    // --- FUNGSI REKAP ---
+    function initRecap() {
+        selectedDate = new Date(); 
+        currentCalendarDate = new Date();
+        renderCalendar();
+        renderDailyRecap(selectedDate.toLocaleDateString('id-ID')); 
+        renderMonthlyRecapDetail(); 
+    }
+    
+    function renderCalendar() { 
+        monthYearDisplay.textContent = currentCalendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        const year = currentCalendarDate.getFullYear();
+        const month = currentCalendarDate.getMonth();
+        const firstDay = new Date(year, month, 1).getDay(); 
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const todayKey = new Date().toLocaleDateString('id-ID');
+        datesGrid.innerHTML = '';
+
+        for (let i = 0; i < firstDay; i++) { datesGrid.innerHTML += '<span></span>'; }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const date = new Date(year, month, d);
+            const dateKey = date.toLocaleDateString('id-ID');
+            const dayOfWeek = date.getDay(); // 0=Min, 6=Sab
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+            
+            let className = 'date-cell';
+            if (dateKey === selectedDate.toLocaleDateString('id-ID')) { className += ' active'; }
+            if (dateKey === todayKey) { className += ' today'; }
+            if (isWeekend) { className += ' weekend'; }
+
+            datesGrid.innerHTML += `<span class="${className}" style="padding: 10px; cursor: pointer; ${isWeekend ? 'color: red;' : ''}" onclick="selectDate('${dateKey}')">${d}</span>`;
+        }
+    }
+    function changeMonth(delta) { 
+        currentCalendarDate.setMonth(currentCalendarDate.getMonth() + delta); 
+        renderCalendar();
+        renderMonthlyRecapDetail(); 
+    }
+    function selectDate(dateKey) {
+        selectedDate = new Date(dateKey); 
+        renderCalendar(); 
+        renderDailyRecap(dateKey);
+    }
+    function renderDailyRecap(dateKey) {
+        const attendanceData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY)) || {};
+        document.getElementById('current-date').textContent = dateKey;
+        document.getElementById('selected-date-display').textContent = dateKey;
+        let dailyTableHTML = `<thead><tr><th>ID</th><th>Nama Siswa</th><th>Status</th><th>Waktu</th></tr></thead><tbody>`;
+        let summaries = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+        const selectedDateObj = new Date(dateKey);
+        const dayOfWeek = selectedDateObj.getDay();
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        let isToday = new Date().toLocaleDateString('id-ID') === dateKey;
+
+        studentsData.forEach(student => {
+            const dayRecord = attendanceData[student.id]?.dates[dateKey];
+            if (dayRecord) {
+                dailyTableHTML += `<tr><td>${student.id}</td><td>${student.name}</td><td class="${dayRecord.status.charAt(0).toLowerCase()}">${dayRecord.status}</td><td>${dayRecord.time}</td></tr>`;
+                summaries[dayRecord.status]++;
+            } else if (!isToday && !isWeekend) {
+                dailyTableHTML += `<tr><td>${student.id}</td><td>${student.name}</td><td class="a">Alpa</td><td>-</td></tr>`;
+                summaries.Alpa++;
+            }
+        });
+        
+        document.getElementById('daily-table').innerHTML = dailyTableHTML + '</tbody>';
+        document.getElementById('summary-hadir').textContent = summaries.Hadir;
+        document.getElementById('summary-sakit').textContent = summaries.Sakit;
+        document.getElementById('summary-izin').textContent = summaries.Izin;
+        document.getElementById('summary-alpa').textContent = summaries.Alpa;
+    }
+
+    // --- FUNGSI REKAP BULANAN DETIL ---
+    function renderMonthlyRecapDetail() {
+        const attendanceData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY)) || {};
+        const year = currentCalendarDate.getFullYear();
+        const month = currentCalendarDate.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        monthlyTitle.textContent = currentCalendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+        let headerHTML = `<thead><tr><th>No.</th><th class="nama-siswa">Nama Siswa</th>`;
+        
+        for (let d = 1; d <= daysInMonth; d++) {
+            const date = new Date(year, month, d);
+            const dayOfWeek = date.getDay(); // 0=Min, 6=Sab
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+            
+            const headerStyle = isWeekend ? 'style="color: red; background-color: #ffeaea;"' : '';
+            headerHTML += `<th ${headerStyle}>${d}</th>`; 
+        }
+        
+        headerHTML += `<th>H</th><th>S</th><th>I</th><th>A</th><th>Total</th></tr></thead><tbody>`;
+
+        let bodyHTML = '';
+        let no = 1;
+        studentsData.forEach(student => {
+            bodyHTML += `<tr><td>${no++}</td><td class="nama-siswa">${student.name}</td>`;
+            let totals = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d);
+                const dateKey = date.toLocaleDateString('id-ID'); 
+                const dayOfWeek = date.getDay();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                const dayRecord = attendanceData[student.id]?.dates[dateKey];
+                let statusChar = ''; 
+                let statusClass = '';
+                let isFutureDate = date > new Date();
+                
+                let cellStyle = isWeekend ? 'style="background-color: #ffeaea; color: red;"' : '';
+
+                if (dayRecord) {
+                    const status = dayRecord.status;
+                    if (status === 'Hadir') {
+                        statusChar = '.'; statusClass = 'h'; 
+                    } else if (status === 'Sakit') {
+                        statusChar = 's'; statusClass = 's';
+                    } else if (status === 'Izin') {
+                        statusChar = 'i'; statusClass = 'i';
+                    }
+                    totals[dayRecord.status]++; 
+
+                } else if (!isFutureDate && !isWeekend) {
+                    statusChar = 'a'; statusClass = 'a'; 
+                    totals.Alpa++; 
+                } else if (!isFutureDate && isWeekend) {
+                    statusChar = '-';
+                } else {
+                    statusChar = '';
+                }
+                
+                bodyHTML += `<td class="${statusClass}" ${cellStyle}>${statusChar}</td>`;
+            }
+            
+            // Kolom Total (H, S, I, A)
+            const totalAbsen = totals.Hadir + totals.Sakit + totals.Izin + totals.Alpa;
+            
+            bodyHTML += `<td class="h">${totals.Hadir}</td>
+                         <td class="s">${totals.Sakit}</td>
+                         <td class="i">${totals.Izin}</td>
+                         <td class="a">${totals.Alpa}</td>
+                         <td>${totalAbsen}</td></tr>`; 
+        });
+
+        monthlyTableDetail.innerHTML = headerHTML + bodyHTML + `</tbody>`;
+    }
+
+    // --- FUNGSI DOWNLOAD WORD (REKAP) ---
+    function exportRecapToWord() {
+        const tableElement = document.getElementById('monthly-table-detail');
+        if (!tableElement || tableElement.rows.length === 0) {
+            alert("Tidak ada data rekap bulanan untuk diunduh. Pastikan Anda berada di bulan yang memiliki data.");
+            return;
+        }
+        
+        const year = currentCalendarDate.getFullYear();
+        const month = currentCalendarDate.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        
+        // --- 1. Konten Header (Font 12pt) ---
+        const monthName = currentCalendarDate.toLocaleDateString('id-ID', { month: 'long' }).toUpperCase();
+        const yearNumber = currentCalendarDate.getFullYear();
+        
+        const headerTitle = `
+            <div style="text-align: center; margin-bottom: 20px; font-family: 'Times New Roman', Times, serif;">
+                <p style="font-size: 12pt; font-weight: bold; margin: 0;">ABSENSI KELAS 3</p>
+                <p style="font-size: 12pt; font-weight: bold; margin: 0;">BULAN ${monthName} TAHUN PELAJARAN ${TA_SEMESTER}</p>
+            </div>
+        `;
+        
+        // --- 2. Konten Tabel dengan Logika Hari Libur (Font 7pt) ---
+        const attendanceData = JSON.parse(localStorage.getItem(ATTENDANCE_KEY)) || {};
+        
+        let tableHtml = `<table style="width: 100%; border-collapse: collapse;"><thead><tr>
+            <th style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;">No.</th>
+            <th style="background-color: #0b1c31; color: white; padding: 5px; text-align: left; border: 1px solid #000;">Nama Siswa</th>`;
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const date = new Date(year, month, d);
+            const dayOfWeek = date.getDay();
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+            const headerStyle = isWeekend ? 'style="color: red; background-color: #ffeaea; border: 1px solid #000; padding: 3px;"' : 'style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;"';
+            tableHtml += `<th ${headerStyle}>${d}</th>`; 
+        }
+        tableHtml += `<th style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;">H</th><th style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;">S</th><th style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;">I</th><th style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;">A</th><th style="background-color: #0b1c31; color: white; padding: 5px; border: 1px solid #000;">Total</th></tr></thead><tbody>`;
+
+        let no = 1;
+        studentsData.forEach(student => {
+            tableHtml += `<tr><td style="border: 1px solid #000; padding: 3px; text-align:center;">${no++}</td><td style="border: 1px solid #000; padding: 3px; text-align:left; font-weight:bold;">${student.name}</td>`;
+            let totals = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 };
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d);
+                const dateKey = date.toLocaleDateString('id-ID'); 
+                const dayOfWeek = date.getDay();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                const dayRecord = attendanceData[student.id]?.dates[dateKey];
+                let statusChar = ''; 
+                let isFutureDate = date > new Date();
+                
+                let cellStyle = 'style="border: 1px solid #000; padding: 3px; text-align: center;';
+                
+                if (dayRecord) {
+                    const status = dayRecord.status;
+                    if (status === 'Hadir') { statusChar = '.'; } else if (status === 'Sakit') { statusChar = 's'; } else if (status === 'Izin') { statusChar = 'i'; }
+                    totals[status]++; 
+                } else if (!isFutureDate && !isWeekend) {
+                    statusChar = 'a';
+                    totals.Alpa++; 
+                } else if (!isFutureDate && isWeekend) {
+                    statusChar = '-';
+                    cellStyle += ' background-color: #ffeaea; color: red;';
+                }
+                
+                if (isWeekend) { cellStyle += ' background-color: #ffeaea; color: red;'; }
+
+                tableHtml += `<td ${cellStyle}">${statusChar}</td>`;
+            }
+            
+            // Kolom Total
+            const totalAbsen = totals.Hadir + totals.Sakit + totals.Izin + totals.Alpa;
+            tableHtml += `<td style="border: 1px solid #000; padding: 3px; text-align: center;">${totals.Hadir}</td>
+                          <td style="border: 1px solid #000; padding: 3px; text-align: center;">${totals.Sakit}</td>
+                          <td style="border: 1px solid #000; padding: 3px; text-align: center;">${totals.Izin}</td>
+                          <td style="border: 1px solid #000; padding: 3px; text-align: center;">${totals.Alpa}</td>
+                          <td style="border: 1px solid #000; padding: 3px; text-align: center;">${totalAbsen}</td></tr>`; 
+        });
+        tableHtml += `</tbody></table>`;
+        
+        // --- 3. Konten Penutup (Font 9pt) ---
+        const footerDate = new Date(year, month, 1).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
+        
+        const closureContent = `
+            <div style="margin-top: 20px; font-family: 'Times New Roman', Times, serif; font-size: 9pt;">
+                <div style="width: 40%; margin-left: auto; text-align: center;">
+                    <p style="margin: 0;">SEMARANG, ${footerDate}</p>
+                    <p style="margin: 0; margin-bottom: 50px;">WALIKELAS 3</p>
+                    <p style="margin: 0; text-decoration: underline; font-weight: bold;">${WALIKELAS_NAME}</p>
+                    <p style="margin: 0;">${WALIKELAS_NIP}</p>
+                </div>
+                <div style="clear: both;"></div>
+            </div>
+        `;
+
+        // --- 4. Gabungkan Template Lengkap (Margin 0.5 inci / Narrow) ---
+        const content = `
+            <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+            <head>
+                <meta charset="UTF-8">
+                <style>
+                    @page { 
+                        size: Letter landscape; 
+                        margin: 0.5in; /* Margin 0.5 inci (Narrow) */
+                    }
+                    body { 
+                        font-family: 'Times New Roman', Times, serif; 
+                        font-size: 11pt; 
+                        width: 100%;
+                    }
+                    table { 
+                        width: 100%; 
+                        border-collapse: collapse; 
+                        border: 1px solid #000;
+                    }
+                    th, td { 
+                        border: 1px solid #000; 
+                        padding: 3px; 
+                        font-size: 7pt; /* Ukuran font di tabel 7pt */
+                        font-family: 'Times New Roman', Times, serif; 
+                    }
+                </style>
+            </head>
+            <body>
+                ${headerTitle}
+                ${tableHtml}
+                ${closureContent}
+            </body>
+            </html>
+        `;
+
+        const filename = `Rekap_Bulanan_Kelas_III_${monthName}_${yearNumber}.doc`;
+        downloadFile(content, filename);
+    }
+
+    // FUNGSI Merender Kartu Absensi secara otomatis
+    function renderCardsOnScreen() {
+        cardContainer.innerHTML = ''; 
+        let cardHtmlArray = [];
+
+        studentsData.forEach(student => {
+            const cardId = `card-${student.id}`;
+            const qrId = `qr-${student.id}`;
+            
+            cardHtmlArray.push(`
+                <div class="card" id="${cardId}">
+                    <div class="header">
+                        <h3>KARTU ABSENSI SISWA</h3>
+                        <p>SDN Podorejo 02 - Kelas III</p>
+                    </div>
+                    <div class="main-content">
+                        <div class="info">
+                            <p style="margin: 2px 0;"><strong>Nama:</strong> ${student.name}</p>
+                            <p style="margin: 2px 0;"><strong>ID:</strong> ${student.id}</p>
+                        </div>
+                        <div class="qr-area" id="${qrId}"></div>
+                    </div>
+                </div>
+            `);
+        });
+
+        cardContainer.innerHTML = cardHtmlArray.join('');
+        generatedCardsHtml = cardContainer.innerHTML;
+
+        studentsData.forEach(student => {
+            const qrDiv = document.getElementById(`qr-${student.id}`);
+            if (qrDiv) {
+                new QRCode(qrDiv, {
+                    text: student.id,
+                    width: 75,
+                    height: 75,
+                    colorDark : "#0b1c31",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+            }
+        });
+    }
+
+    // --- FUNGSI DOWNLOAD PDF (KARTU ABSENSI: 4 PER HALAMAN) ---
+    function exportCardsToPDF() {
+        if (!generatedCardsHtml || cardContainer.innerHTML.trim() === '') {
+            alert("Kartu Absensi belum dimuat. Silakan pindah ke tab 'Cetak Kartu' terlebih dahulu.");
+            return;
+        }
+
+        let html = '<div style="display: flex; flex-wrap: wrap; justify-content: space-around; padding: 0.1in;">';
+        let cardCount = 0;
+        const cards = document.getElementById('card-container').querySelectorAll('.card');
+
+        cards.forEach((card, index) => {
+            const studentId = card.id.replace('card-', '');
+            const studentName = studentMap[studentId];
+            
+            const qrCanvas = document.getElementById(`qr-${studentId}`)?.querySelector('canvas');
+            let qrImageSrc = '';
+            if (qrCanvas) {
+                qrImageSrc = qrCanvas.toDataURL("image/png");
+            }
+
+            // Membangun ulang HTML kartu dengan ukuran ASLI untuk 4 per halaman
+            const cardContent = `
+                <div style="
+                    /* Ukuran ASLI: 3.5in Lebar (2 kolom) x 1.8in Tinggi (2 baris) */
+                    width: 3.5in; 
+                    height: 1.8in; 
+                    padding: 10px; border-radius: 10px; background-color: white; 
+                    box-shadow: 0 0 5px rgba(0, 0, 0, 0.1); border: 1px solid #eee; 
+                    position: relative; overflow: hidden; margin: 0.15in; /* Jarak antar kartu */
+                ">
+                    <div style="position: absolute; top: 0; left: 0; width: 5px; height: 100%; background-color: #00ff88;"></div>
+                    <div style="padding-left: 10px;">
+                        <h3 style="font-size: 1em; color: #0b1c31; margin: 0;">KARTU ABSENSI SISWA</h3>
+                        <p style="font-size: 0.75em; color: #555; font-weight: 500; margin: 0;">SDN Podorejo 02 - Kelas III</p>
+                    </div>
+                    <div style="margin-top: 5px; display: flex; align-items: center; justify-content: space-between; padding-left: 10px;">
+                        <div style="font-size: 0.8em; flex-grow: 1;">
+                            <p style="margin: 2px 0;"><strong>Nama:</strong> ${studentName}</p>
+                            <p style="margin: 2px 0;"><strong>ID:</strong> ${studentId}</p>
+                        </div>
+                        <img src="${qrImageSrc}" style="width: 75px; height: 75px; align-self: center;" alt="QR Code">
+                    </div>
+                </div>
+            `;
+            html += cardContent;
+            cardCount++;
+
+            // Logika Page Break untuk 4 kartu per halaman
+            if (cardCount % 4 === 0 && index !== studentsData.length - 1) {
+                html += '</div><div style="page-break-before: always;"></div><div style="display: flex; flex-wrap: wrap; justify-content: space-around; padding: 0.1in;">';
+            }
+        });
+        
+        html += '</div>';
+
+        const filename = `Kartu_Absensi_Kelas_III_4_Per_Halaman.pdf`;
+        const tempElement = document.createElement('div');
+        tempElement.innerHTML = html;
+
+        const opt = {
+            margin: [0.3, 0.3, 0.3, 0.3], // Margin Halaman PDF 0.3 inci
+            filename: filename,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 3, logging: false, dpi: 192, letterRendering: true, useCORS: true },
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+
+        html2pdf().from(tempElement).set(opt).save();
+
+        alert(`File ${filename} berhasil dibuat dan diunduh!`);
+    }
+
+    // FUNGSI UTILITY DOWNLOAD
+    function downloadFile(content, filename) {
+        const blob = new Blob([content], { type: 'application/msword;charset=utf-8;' });
+        const downloadLink = document.createElement("a");
+        document.body.appendChild(downloadLink);
+
+        downloadLink.href = URL.createObjectURL(blob);
+        downloadLink.download = filename;
+        downloadLink.click();
+        
+        document.body.removeChild(downloadLink);
+        URL.revokeObjectURL(downloadLink.href);
+    }
+
+    // --- INIALISASI APLIKASI ---
+    document.addEventListener('DOMContentLoaded', () => {
+        injectInitialAttendance(); 
+        openTab('pemindai'); 
+        updateDateTime(); 
+        window.onclick = function(event) {
+            const modal = document.getElementById('proofModal');
+            if (event.target == modal) { closeProofModal(); }
+        }
+        
+        // =========================================================
+        // ✅ KODE BARU: PENDAFTARAN SERVICE WORKER (PWA)
+        // =========================================================
+        
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                // Mendaftarkan sw.js yang terletak di root direktori
+                navigator.serviceWorker.register('/sw.js') 
+                    .then(registration => {
+                        console.log('ServiceWorker registered successfully. Scope:', registration.scope);
+                    })
+                    .catch(err => {
+                        console.error('ServiceWorker registration failed:', err);
+                    });
+            });
+        }
+        // =========================================================
+
+    });
+</script>
+
+</body>
+</html>
